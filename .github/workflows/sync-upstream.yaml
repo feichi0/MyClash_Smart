@@ -2,8 +2,8 @@ name: sync-upstream
 
 on:
   schedule:
-    # 每天 UTC 03:00（北京时间 11:00）检查上游
-    - cron: '0 3 * * *'
+    # 每周一 UTC 03:00（北京时间 11:00）检查上游
+    - cron: '0 3 * * 1'
   workflow_dispatch:
     inputs:
       auto_merge:
