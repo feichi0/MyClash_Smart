@@ -1,8 +1,8 @@
 /**
  * mihomo配置覆写脚本（全量版）
  * 作者：AIsouler
- * 源仓库：https://github.com/AIsouler/MyClash
- * 脚本链接：https://raw.githubusercontent.com/AIsouler/MyClash/main/Script/mihomoScript.js
+ * 源仓库：https://github.com/feichi0/MyClash_Smart
+ * 脚本链接：https://raw.githubusercontent.com/feichi0/MyClash_Smart/main/Script/mihomoScript.js
  * 友情推荐，非常好用、省电且内存占用低的代理软件：https://github.com/appshubcc/Bettbox
  */
 
@@ -145,7 +145,7 @@ const directProxies = [
 ];
 
 // 图标 URL 公共前缀
-const iconBaseUrl = 'https://fastly.jsdelivr.net/gh/AIsouler/MyClash@main/Icons/svg/';
+const iconBaseUrl = 'https://fastly.jsdelivr.net/gh/feichi0/MyClash_Smart@main/Icons/svg/';
 
 // 规则集 URL 公共前缀
 const ruleSetBaseUrl = 'https://fastly.jsdelivr.net/gh/appshubcc/bett-rules@meta/geo/';
@@ -342,10 +342,11 @@ const selectBaseOption = {
   type: 'select',
 };
 
-// url-test策略组通用配置
+// smart策略组通用配置（uselightgbm: 启用 LightGBM 预测模型）
 const urlTestBaseOption = {
   ...groupBaseOption,
-  type: 'url-test',
+  type: 'smart',
+  uselightgbm: true,
   interval: 600,
   lazy: true,
   tolerance: 50,
@@ -919,6 +920,11 @@ function filterAndNormalizeProxies(config) {
     if (lowRateRegex?.test(matchableName) || highRateRegex?.test(matchableName)) return false;
 
     if (!filterNonRegionProxiesEnabled) return true;
+
+    // 明确的垃圾/信息词：即使名称带地区关键词也剔除，避免 isRegionProxy 短路
+    if (/剩余|到期|官网|客服|订阅|机场|过期|已用|余额|贩卖|倒卖|工单|重置|禁止/u.test(matchableName)) {
+      return false;
+    }
 
     const isRegionProxy = getMatchedRegions(proxy.name).some((region) => regionDefinitions.includes(region));
 
@@ -1759,13 +1765,41 @@ function applyHostsToProxies(proxies, hosts, onRewrite) {
     return result;
   };
 
+  const tlsServerNameField = {
+    vmess: 'servername',
+    vless: 'servername',
+    trojan: 'sni',
+    hysteria: 'sni',
+    hysteria2: 'sni',
+    tuic: 'sni',
+    anytls: 'sni',
+  };
+
+  // server 被改写为 IP 时，补出内核原本从 server 推导的 TLS 身份，避免 SNI 变成 IP
+  const patchTlsIdentity = (proxy, originalServer, server) => {
+    const patched = { ...proxy, server };
+    const type = String(proxy.type ?? '').toLowerCase();
+
+    const sniField = tlsServerNameField[type];
+    if (sniField && !patched[sniField]) patched[sniField] = originalServer;
+
+    const wsOpts = patched['ws-opts'];
+    if (wsOpts && typeof wsOpts === 'object') {
+      const headers = wsOpts.headers && typeof wsOpts.headers === 'object' ? wsOpts.headers : {};
+      const hasHost = Object.keys(headers).some((key) => key.toLowerCase() === 'host');
+      if (!hasHost) patched['ws-opts'] = { ...wsOpts, headers: { ...headers, Host: originalServer } };
+    }
+
+    return patched;
+  };
+
   return proxies.map((proxy) => {
     if (typeof proxy.server !== 'string') return proxy;
     const server = resolve(proxy.server);
     if (server === proxy.server) return proxy;
 
     if (onRewrite) onRewrite(proxy.server, server);
-    return { ...proxy, server };
+    return isIpAddress(server) ? patchTlsIdentity(proxy, proxy.server, server) : { ...proxy, server };
   });
 }
 
@@ -1990,7 +2024,7 @@ function buildDnsAndHostsConfig(config, filteredProxies) {
       ? simplifyDomainPolicy(matchedProxyPolicy)
       : matchedProxyPolicy;
 
-  const originalFakeIpFilter = originalDnsConfig['fake-ip-filter'] || [];
+  const originalFakeIpFilter = normalizeDnsList(originalDnsConfig['fake-ip-filter']);
   const proxyFakeIpFilter = originalFakeIpFilter.filter((pattern) => matchProxyDomain(pattern));
 
   const dns = {
@@ -2088,7 +2122,7 @@ function main(config) {
   ];
 
   newConfig['mixed-port'] = 7890;
-  newConfig['allow-lan'] = true;
+  newConfig['allow-lan'] = false;
   newConfig['ipv6'] = true;
   newConfig['mode'] = 'rule';
   newConfig['log-level'] = 'info';
