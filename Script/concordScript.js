@@ -186,6 +186,38 @@ const regionDefinitions = [
   },
 ];
 
+// 仅用于补国旗、不生成独立地区组的地区（未列入 regionDefinitions）
+const flagOnlyRegionDefinitions = [
+  { flag: '🇨🇦', regex: /🇨🇦|加拿大|多伦多|温哥华|蒙特利尔|渥太华|卡尔加里|canada/i },
+  { flag: '🇮🇩', regex: /🇮🇩|印度尼西亚|印尼|雅加达|indonesia|jakarta/i },
+  { flag: '🇮🇳', regex: /🇮🇳|印度(?!尼西亚|洋)|孟买|新德里|班加罗尔|海得拉巴|金奈|india/i },
+  { flag: '🇰🇷', regex: /🇰🇷|韩国|南韩|首尔|釜山|korea|seoul/i },
+  { flag: '🇬🇧', regex: /🇬🇧|英国|伦敦|曼彻斯特|united\s*kingdom|britain|london/i },
+  { flag: '🇩🇪', regex: /🇩🇪|德国|法兰克福|柏林|慕尼黑|germany|frankfurt/i },
+  { flag: '🇫🇷', regex: /🇫🇷|法国|巴黎|马赛|france|paris/i },
+  { flag: '🇮🇹', regex: /🇮🇹|意大利|米兰|罗马|italy|milan/i },
+  { flag: '🇳🇱', regex: /🇳🇱|荷兰|阿姆斯特丹|鹿特丹|netherlands|amsterdam/i },
+  { flag: '🇪🇸', regex: /🇪🇸|西班牙|马德里|巴塞罗那|spain|madrid/i },
+  { flag: '🇸🇪', regex: /🇸🇪|瑞典|斯德哥尔摩|sweden|stockholm/i },
+  { flag: '🇨🇭', regex: /🇨🇭|瑞士|苏黎世|日内瓦|switzerland|zurich/i },
+  { flag: '🇵🇱', regex: /🇵🇱|波兰|华沙|poland|warsaw/i },
+  { flag: '🇧🇾', regex: /🇧🇾|白俄罗斯|明斯克|belarus|minsk/i },
+  { flag: '🇷🇺', regex: /🇷🇺|莫斯科|圣彼得堡|russia|moscow|(?<!白)俄罗斯/i },
+  { flag: '🇹🇷', regex: /🇹🇷|土耳其|伊斯坦布尔|安卡拉|turkey|istanbul/i },
+  { flag: '🇦🇪', regex: /🇦🇪|阿联酋|迪拜|uae|dubai/i },
+  { flag: '🇮🇱', regex: /🇮🇱|以色列|特拉维夫|israel|tel\s*aviv/i },
+  { flag: '🇦🇺', regex: /🇦🇺|澳大利亚|澳洲|悉尼|墨尔本|australia|sydney/i },
+  { flag: '🇳🇿', regex: /🇳🇿|新西兰|奥克兰|new\s*zealand|auckland/i },
+  { flag: '🇲🇾', regex: /🇲🇾|马来西亚|吉隆坡|malaysia|kuala\s*lumpur/i },
+  { flag: '🇹🇭', regex: /🇹🇭|泰国|曼谷|thailand|bangkok/i },
+  { flag: '🇻🇳', regex: /🇻🇳|越南|胡志明|河内|vietnam|hanoi/i },
+  { flag: '🇵🇭', regex: /🇵🇭|菲律宾|马尼拉|philippines|manila/i },
+  { flag: '🇧🇷', regex: /🇧🇷|巴西|圣保罗|里约|brazil|sao\s*paulo/i },
+  { flag: '🇦🇷', regex: /🇦🇷|阿根廷|布宜诺斯艾利斯|argentina/i },
+  { flag: '🇲🇽', regex: /🇲🇽|墨西哥|mexico/i },
+  { flag: '🇿🇦', regex: /🇿🇦|南非|约翰内斯堡|south\s*africa/i },
+];
+
 // 定义倍率策略组
 const lowRateRegionName = '低倍率节点';
 const highRateRegionName = '高倍率节点';
@@ -801,8 +833,9 @@ function normalizeProxyName(proxy) {
   const nameWithoutFlag = (flag ? originalName.replace(flag, '') : originalName).replace(/\s+/g, ' ').trim();
 
   const matchedRegions = getMatchedRegions(originalName);
+  const extraFlag = flagOnlyRegionDefinitions.find((region) => region.regex.test(toMatchableName(originalName)))?.flag;
 
-  const regionFlag = flag || matchedRegions.find((region) => region.flag)?.flag;
+  const regionFlag = flag || matchedRegions.find((region) => region.flag)?.flag || extraFlag;
 
   const normalizedName = regionFlag ? `${regionFlag} ${nameWithoutFlag}` : nameWithoutFlag;
 
