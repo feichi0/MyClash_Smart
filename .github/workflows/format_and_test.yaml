@@ -23,6 +23,28 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  format-check:
+    if: github.event_name == 'pull_request'
+    permissions:
+      contents: read
+
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: checkout code
+        uses: actions/checkout@v6
+
+      - name: setup Node.js
+        uses: actions/setup-node@v6
+        with:
+          node-version: '24'
+
+      - name: install prettier
+        run: npm install -g prettier@3.10.1
+
+      - name: check formatting
+        run: git ls-files -z '*.js' '*.yml' '*.yaml' | xargs -0 -r prettier --check
+
   format:
     if: github.event_name != 'pull_request'
     permissions:
@@ -40,7 +62,7 @@ jobs:
           node-version: '24'
 
       - name: install tools
-        run: npm install -g prettier
+        run: npm install -g prettier@3.10.1
 
       - name: format files
         run: |
@@ -63,14 +85,14 @@ jobs:
   test:
     needs: format
     if: always() && (needs.format.result == 'success' || needs.format.result == 'skipped')
+    permissions:
+      contents: read
     runs-on: ubuntu-latest
 
     steps:
       - name: checkout code
         uses: actions/checkout@v6
         with:
-          ref: ${{ github.event.pull_request.head.ref || github.ref }}
-          repository: ${{ github.event.pull_request.head.repo.full_name || github.repository }}
           fetch-depth: 0
 
       - name: setup Node.js
@@ -79,7 +101,7 @@ jobs:
           node-version: '24'
 
       - name: install dependencies
-        run: npm --prefix Test install
+        run: npm --prefix Test ci
 
       - name: run tests
         run: node Test/run-tests.js

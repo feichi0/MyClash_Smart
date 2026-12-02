@@ -1,0 +1,137 @@
+name: sync-upstream
+
+on:
+  schedule:
+    # 每天 UTC 03:00（北京时间 11:00）检查上游
+    - cron: '0 3 * * *'
+  workflow_dispatch:
+    inputs:
+      auto_merge:
+        description: '测试通过后自动合并同步 PR'
+        type: boolean
+        default: true
+
+permissions:
+  contents: write
+  pull-requests: write
+  issues: write
+
+concurrency:
+  group: sync-upstream
+  cancel-in-progress: false
+
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+
+    steps:
+      - name: checkout fork
+        uses: actions/checkout@v6
+        with:
+          ref: main
+          fetch-depth: 0
+
+      - name: setup Node.js
+        uses: actions/setup-node@v6
+        with:
+          node-version: '24'
+
+      - name: configure git
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+
+      - name: fetch upstream
+        run: |
+          git remote add upstream https://github.com/AIsouler/MyClash.git 2>/dev/null || \
+            git remote set-url upstream https://github.com/AIsouler/MyClash.git
+          git fetch --no-tags upstream main
+
+      - name: check upstream status
+        id: status
+        run: |
+          if git merge-base --is-ancestor upstream/main HEAD; then
+            echo "behind=false" >> "$GITHUB_OUTPUT"
+            echo "已是最新，无需同步。"
+          else
+            echo "behind=true" >> "$GITHUB_OUTPUT"
+            echo "检测到上游新提交："
+            git log --oneline HEAD..upstream/main | head -20
+          fi
+
+      - name: merge upstream
+        if: steps.status.outputs.behind == 'true'
+        id: merge
+        run: |
+          git checkout -B auto/sync-upstream
+          if git merge --no-ff upstream/main -m "chore: sync upstream AIsouler/MyClash"; then
+            echo "conflict=false" >> "$GITHUB_OUTPUT"
+          else
+            git merge --abort
+            echo "conflict=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: report merge conflict
+        if: steps.status.outputs.behind == 'true' && steps.merge.outputs.conflict == 'true'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          existing=$(gh issue list --state open --search '上游同步冲突 in:title' --json number --jq '.[0].number')
+          if [ -z "$existing" ]; then
+            gh issue create \
+              --title "上游同步冲突：需要手动处理" \
+              --body "自动合并 AIsouler/MyClash 的 upstream/main 时发生冲突，已中止，未修改 main。请在本地执行：\`git fetch upstream && git merge upstream/main\`，解决冲突后推送。"
+          else
+            echo "已有未关闭的冲突 issue：#$existing"
+          fi
+          exit 1
+
+      - name: install test dependencies
+        if: steps.status.outputs.behind == 'true' && steps.merge.outputs.conflict == 'false'
+        run: npm --prefix Test ci
+
+      - name: run tests
+        if: steps.status.outputs.behind == 'true' && steps.merge.outputs.conflict == 'false'
+        run: node Test/run-tests.js
+
+      - name: report test failure
+        if: steps.status.outputs.behind == 'true' && steps.merge.outputs.conflict == 'false' && failure()
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          existing=$(gh issue list --state open --search '上游同步后测试失败 in:title' --json number --jq '.[0].number')
+          if [ -z "$existing" ]; then
+            gh issue create \
+              --title "上游同步后测试失败：未推送" \
+              --body "合并 upstream/main 后 \`node Test/run-tests.js\` 失败，已停止同步（未推送分支）。请查看本次 Actions 日志。"
+          fi
+
+      - name: push sync branch
+        if: steps.status.outputs.behind == 'true' && steps.merge.outputs.conflict == 'false' && success()
+        run: git push --force origin auto/sync-upstream
+
+      - name: create or update pull request
+        if: steps.status.outputs.behind == 'true' && steps.merge.outputs.conflict == 'false' && success()
+        id: pr
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          existing=$(gh pr list --head auto/sync-upstream --state open --json number --jq '.[0].number')
+          if [ -z "$existing" ]; then
+            gh pr create \
+              --base main \
+              --head auto/sync-upstream \
+              --title "chore: sync upstream AIsouler/MyClash" \
+              --body "自动同步上游 main，保留本仓库全部改动；合并前已通过 \`node Test/run-tests.js\`。"
+            existing=$(gh pr list --head auto/sync-upstream --state open --json number --jq '.[0].number')
+          fi
+          echo "number=$existing" >> "$GITHUB_OUTPUT"
+
+      - name: auto merge
+        if: steps.status.outputs.behind == 'true' && steps.merge.outputs.conflict == 'false' && success() && (github.event_name == 'schedule' || inputs.auto_merge)
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          gh pr merge "${{ steps.pr.outputs.number }}" --merge --delete-branch || \
+            echo "自动合并未执行（可能受分支保护限制），同步 PR 保持打开。"

@@ -20,6 +20,20 @@ const SCRIPTS = [
       regions: ['香港', '日本', '美国', '新加坡', '台湾'],
     },
   },
+  {
+    file: 'Script/concordScript.js',
+    label: 'Concord 全量 concordScript.js',
+    meta: {
+      regions: ['香港', '日本', '美国', '新加坡', '台湾'],
+    },
+  },
+  {
+    file: 'Script/concordScriptLite.js',
+    label: 'Concord 精简 concordScriptLite.js',
+    meta: {
+      regions: ['香港', '日本', '美国', '新加坡'],
+    },
+  },
 ];
 
 /** 脚本文件路径列表（供兼容性检查模块使用） */
