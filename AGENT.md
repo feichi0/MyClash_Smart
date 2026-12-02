@@ -23,10 +23,10 @@
 | 原始位图参考                     | `Icons/png/<Name>.png`                                                                                                                                                                                                       |
 | 统一化矢量（对外提供的就是这套） | `Icons/svg/<Name>.svg`                                                                                                                                                                                                       |
 | 命名                             | PascalCase、无下划线/连字符；png 与 svg **同名一一对应**（当前 40 对）                                                                                                                                                       |
-| 引用格式                         | `https://fastly.jsdelivr.net/gh/AIsouler/MyClash@main/Icons/svg/<Name>.svg`；**JS 脚本里前缀已提为 `iconBaseUrl`**，写成 `` `${iconBaseUrl}<Name>.svg` ``；YAML 不支持变量，仍写全量                                         |
-| 引用位置                         | `Script/mihomoScript.js`（43）、`Script/Script.js`（24）、`Config/mihomoConfig.yaml`（36）、`Config/mihomoConfigLite.yaml`（18）（共 121 处）                                                                                |
+| 引用格式                         | `https://fastly.jsdelivr.net/gh/feichi0/MyClash_Smart@main/Icons/svg/<Name>.svg`；**JS 脚本里前缀已提为 `iconBaseUrl`**，写成 `` `${iconBaseUrl}<Name>.svg` ``；YAML 不支持变量，仍写全量                                         |
+| 引用位置                         | `Script/mihomoScript.js`（45）、`Script/Script.js`（26）、`Script/concordScript.js`（45）、`Script/concordScriptLite.js`（26）、`Config/mihomoConfig.yaml`（37）、`Config/mihomoConfigLite.yaml`（19）、`Config/concordConfig.yaml`（37）、`Config/concordConfigLite.yaml`（19）（共 254 处） |
 | 规则集引用                       | 脚本里已提为 `const ruleSetBaseUrl`（`…/gh/appshubcc/bett-rules@meta/geo/`），写成 `` `${ruleSetBaseUrl}geosite/<name>.mrs` ``；`path-in-bundle` 是包内本地路径，与之无关；当前所有规则集都走这个前缀，无第三方全量 URL 例外 |
-| 回归测试                         | `node Test/run-tests.js`（改过脚本必跑，当前 194 项；含 ES2026 语法检查与 QuickJS 实跑 `main()`）                                                                                                                            |
+| 回归测试                         | `node Test/run-tests.js`（改过脚本必跑，当前覆盖 4 个脚本，以命令输出为准；含 ES2026 语法检查与 QuickJS 实跑 `main()`）                                                                                                       |
 
 ---
 
@@ -811,11 +811,11 @@ Singapore 实测：`C1 (249.4028, 330.6168) R1 132.9217`（rms 0.72）、`C2 (34
 - 引用格式（**CDN 前缀固定不变**）：
 
 ```txt
-https://fastly.jsdelivr.net/gh/AIsouler/MyClash@main/Icons/svg/<Name>.svg
+https://fastly.jsdelivr.net/gh/feichi0/MyClash_Smart@main/Icons/svg/<Name>.svg
 ```
 
 - ⚠️ **不要再为 CDN 域名加直连规则**：原来的 `DOMAIN,cdn.jsdmirror.com,直连` 前置规则已于 2026-11-06 按用户要求删除，规则集与图标的下载域名统一走 `fastly.jsdelivr.net`，不要再补回 `DOMAIN`/`DOMAIN-SUFFIX` 直连规则。
-- 改完必须审计：4 个文件里所有 `fastly.jsdelivr.net/gh/AIsouler/MyClash@main/Icons/(svg|png)/...` 的目标文件都存在，且没有残留的第三方图标 CDN（Koolson / MiToverG422 / lige47）。
+- 改完必须审计：8 个文件（4 个脚本 + 4 份配置）里所有 `fastly.jsdelivr.net/gh/feichi0/MyClash_Smart@main/Icons/(svg|png)/...` 的目标文件都存在，且没有残留的第三方图标 CDN（Koolson / MiToverG422 / lige47）。
 - jsDelivr 走 `@main` 分支，**commit + push 之后**链接才生效。
 - ⚠️ Windows 下仅大小写不同的改名（`fcm.png` → `Fcm.png`）git 可能不记录 → 必要时 `git rm --cached <旧名>` 再 `git add <新名>`，保证 index 里的文件名与 URL 逐字符一致。
 
@@ -843,7 +843,7 @@ Start-Process -FilePath "<python.exe>" -ArgumentList '-m','http.server','8765','
 
 - ❌ 不要在 PowerShell 里写多行 `python -c "..."`：转义规则不同会让会话卡在 `>>` 续行，之后 sync 命令全被吞（要用 `.py` 文件或新开 async 终端）。
 - ❌ 批量改文件禁止 `open(f,'wb').write(open(f,'rb').read()...)`：写模式会**先截断**，参数里的读取拿到空文件（曾把 32 个图标清成 0 字节；靠 git index 才恢复）。
-- ✅ Python 一律用绝对路径：`C:\Users\AIsouler\AppData\Local\Python\pythoncore-3.14-64\python.exe`（脚本内用 `os.environ["TEMP"]`，别写字面 `%TEMP%`）。
+- ✅ Python 一律用绝对路径：`C:\Users\<用户名>\AppData\Local\Programs\Python\Python3xx\python.exe`（脚本内用 `os.environ["TEMP"]`，别写字面 `%TEMP%`）。
 - ✅ PowerShell 里 `foreach (...) {...} | ...` 会报错，用 `$arr | ForEach-Object {...}`。
 - 仓库 `core.autocrlf=true`：提交时行尾会被规范化（SVG 内容不受影响），别为此改动文件。
 - `Icons/svg` 里 **不要**放进位图；需要位图时放 `Icons/png`。
