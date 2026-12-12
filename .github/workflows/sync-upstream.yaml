@@ -32,10 +32,14 @@ jobs:
           ref: main
           fetch-depth: 0
 
+      - name: setup pnpm
+        uses: pnpm/action-setup@v4
+
       - name: setup Node.js
         uses: actions/setup-node@v6
         with:
           node-version: '24'
+          cache: 'pnpm'
 
       - name: configure git
         run: |
@@ -77,23 +81,25 @@ jobs:
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
-          existing=$(gh issue list --state open --search '上游同步冲突 in:title' --json number --jq '.[0].number')
+          existing=$(gh issue list --state open --search '上游同步冲突 in:title' --json number --jq '.[0].number' 2>/dev/null || true)
           if [ -z "$existing" ]; then
             gh issue create \
               --title "上游同步冲突：需要手动处理" \
-              --body "自动合并 AIsouler/MyClash 的 upstream/main 时发生冲突，已中止，未修改 main。请在本地执行：\`git fetch upstream && git merge upstream/main\`，解决冲突后推送。"
+              --body "自动合并 AIsouler/MyClash 的 upstream/main 时发生冲突，已中止，未修改 main。请在本地执行：\`git fetch upstream && git merge upstream/main\`，解决冲突后推送。" \
+              || echo "::warning::无法创建 issue（Token 可能缺少 issues:write 权限），请手动处理上游同步冲突。"
           else
             echo "已有未关闭的冲突 issue：#$existing"
           fi
+          echo "::error::上游同步冲突，已中止，未修改 main。"
           exit 1
 
       - name: install test dependencies
         if: steps.status.outputs.behind == 'true' && steps.merge.outputs.conflict == 'false'
-        run: npm --prefix Test ci
+        run: pnpm install --frozen-lockfile
 
       - name: run tests
         if: steps.status.outputs.behind == 'true' && steps.merge.outputs.conflict == 'false'
-        run: node Test/run-tests.js
+        run: pnpm test
 
       - name: report test failure
         if: steps.status.outputs.behind == 'true' && steps.merge.outputs.conflict == 'false' && failure()
