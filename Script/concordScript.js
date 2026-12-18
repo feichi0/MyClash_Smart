@@ -9,9 +9,6 @@
 
 // --- 静态配置区域 ---
 
-// 适配 Bettbox 自定义配置参数
-const Compatible_With_Bettbox = { ruleOptionsEnable: true };
-
 /**
  * 自定义配置选项
  * true = 启用
@@ -59,6 +56,7 @@ const ruleOptionsEnable = {
   // 以下为非分流策略配置
   极简国内外分流模式: false, // 是否启用极简国内外分流模式
   生成地区自动选择组: true, // 是否生成地区自动选择策略组
+  生成地区智能选择组: true, // 是否生成地区智能选择策略组
   隐藏地区手动选择组: false, // 是否隐藏地区手动选择策略组
   生成高低倍率组: true, // 是否生成低倍率/高倍率策略组
   生成家宽节点组: true, // 是否生成家宽（住宅/原生 IP）节点策略组
@@ -387,6 +385,20 @@ const urlTestBaseOption = {
   hidden: true,
 };
 
+// 智能选择（Smart）策略组通用配置
+// 可按需设置 policy-priority（pattern:factor，; 分隔，factor 越大越优先），例如 '家宽|原生:2'
+const smartBaseOption = {
+  ...groupBaseOption,
+  type: 'smart',
+  interval: 600,
+  lazy: true,
+  tolerance: 50,
+  'exclude-type': 'DIRECT',
+  'policy-priority': '',
+  icon: `${iconBaseUrl}Smart.svg`,
+  hidden: true,
+};
+
 // load-balance策略组通用配置
 const loadBalanceBaseOption = {
   ...groupBaseOption,
@@ -420,13 +432,6 @@ const baseGroups = [
     icon: `${iconBaseUrl}RoundRobin.svg`,
   },
 ];
-
-// 仅用于在Bettbox上显示图形化界面
-const regionServiceConfigs = regionDefinitions.map((region) => ({
-  name: region.name,
-  icon: region.icon,
-  isRegionGroup: true,
-}));
 
 // 定义分流策略组配置
 const serviceConfigs = [
@@ -812,14 +817,7 @@ const serviceConfigs = [
     icon: `${iconBaseUrl}AdBlock.svg`,
     rules: ['RULE-SET,category-ads,AdBlock'],
   },
-  ...regionServiceConfigs,
 ];
-
-/**
- * 适配 Bettbox 策略组开关
- * 声明哪些开关属于策略组：基础策略组 + 全部分流策略组。
- */
-Compatible_With_Bettbox.policyGroupOptions = serviceConfigs.map((svc) => svc.name);
 
 // ---节点过滤、重命名及验证---
 
@@ -989,37 +987,45 @@ function filterAndNormalizeProxies(config) {
 // ---构建地区组和倍率组---
 
 /**
- * 构建地区策略组，可附带自动选择组
+ * 构建地区策略组，可附带自动选择组与智能选择（Smart）组
  */
 function createRegionGroup(name, icon, proxies) {
   const generateRegionAutoSelectEnabled = ruleOptionsEnable.生成地区自动选择组;
+  const generateRegionSmartEnabled = ruleOptionsEnable.生成地区智能选择组;
   const hideManualSelectGroupEnabled = ruleOptionsEnable.隐藏地区手动选择组;
 
+  const urlTestName = `${name}-自动选择`;
+  const smartName = `${name}-智能选择`;
+  const nestedProxies = [];
+  const nestedGroups = [];
+
   if (generateRegionAutoSelectEnabled) {
-    const urlTestName = `${name}-自动选择`;
-    return [
-      {
-        ...selectBaseOption,
-        name,
-        icon,
-        proxies: [urlTestName, ...proxies],
-        hidden: hideManualSelectGroupEnabled,
-      },
-      {
-        ...urlTestBaseOption,
-        name: urlTestName,
-        proxies,
-      },
-    ];
+    nestedProxies.push(urlTestName);
+    nestedGroups.push({
+      ...urlTestBaseOption,
+      name: urlTestName,
+      proxies,
+    });
   }
+
+  if (generateRegionSmartEnabled) {
+    nestedProxies.push(smartName);
+    nestedGroups.push({
+      ...smartBaseOption,
+      name: smartName,
+      proxies,
+    });
+  }
+
   return [
     {
       ...selectBaseOption,
       name,
       icon,
-      proxies,
+      proxies: [...nestedProxies, ...proxies],
       hidden: hideManualSelectGroupEnabled,
     },
+    ...nestedGroups,
   ];
 }
 
@@ -1136,7 +1142,6 @@ function buildFunctionalGroups(filteredProxies, generatedRegionGroups, customize
   const priorityRules = [];
   const finalRuleProviders = { ...baseRuleProviders };
 
-  const serviceGroupConfigs = serviceConfigs.filter((svc) => !svc.isRegionGroup);
   const { customProxyNames = [], customGroup = null } = customizeInfo || {};
   const filteredProxyNames = filteredProxies.map((p) => p.name);
   const allProxiesNames = [...filteredProxyNames, ...customProxyNames];
@@ -1213,7 +1218,7 @@ function buildFunctionalGroups(filteredProxies, generatedRegionGroups, customize
     icon: `${iconBaseUrl}Proxy.svg`,
   });
 
-  for (const svc of serviceGroupConfigs) {
+  for (const svc of serviceConfigs) {
     if (!ruleOptionsEnable[svc.name]) continue;
 
     (svc.priority ? priorityRules : functionalRules).push(...(svc.rules || []));

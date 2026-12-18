@@ -1,6 +1,6 @@
 # MyClash 覆写脚本测试
 
-对 `Script/Script.js`（精简版）与 `Script/mihomoScript.js`（全量版）两个覆写脚本的自动化测试。
+对 `Script/` 下四个覆写脚本的自动化测试（mihomo 版：`Script.js` / `mihomoScript.js`；concord 版：`concordScript.js` / `concordScriptLite.js`）：四个脚本**共用同一套** Node 单元+集成断言，并全部参与 QuickJS 验证。
 
 ## 运行方式
 
@@ -29,12 +29,18 @@ node Test/run-tests.js --quickjs  # 仅 QuickJS 引擎验证
 pnpm install
 ```
 
-- **QuickJS 引擎验证**：用真实 QuickJS 引擎加载脚本并调用 `main()`。
+- **QuickJS 引擎验证**：用真实 QuickJS 引擎加载全部四个脚本并调用 `main()`。
   单独运行：`pnpm --dir Test run test:quickjs`（等价于 `node Test/run-tests.js --quickjs`）
 
 依赖未安装时，该部分会自动跳过（不影响其余测试结果）。
 
 ## 覆盖内容
+
+### 范围说明
+
+- `suites/unit.js` 与 `suites/integration.js` 是唯一一份断言源码，四个脚本只作为数据条目（`lib/scripts.js`）传入，不存在 concord 专属副本。
+- 引擎/版本固有差异只决定「用例是否注册」，不写进断言内部：`Compatible_With_Bettbox` 仅 mihomo 版声明（concord 版跳过「Bettbox 第一页注册」用例）；韩国地区组按 `meta.regions` 判断（concord 精简版与 `Script.js` 无）。
+- QuickJS 验证覆盖全部四个脚本（语法解析 + 顶层执行 + `main()` 产出结构）。
 
 ### 单元测试（纯函数）
 
@@ -62,6 +68,7 @@ pnpm install
   - 补齐策略：逐域补齐——仅对**未被已有策略覆盖**的节点域名写入私有 DNS（精确、`+.`、`.`、`*` 形式的策略都算已覆盖）；补齐后若策略条目数正好等于节点域名数（键全是节点域名），再按后缀压缩（同后缀 ≥2 条且 DNS 相同 → `.` 规则），否则原样输出
   - 节点域名 policy/fake-ip-filter 一律按改写后的 server 匹配：改写为 IP 的域名不保留；policy 条目中只要含有指向本地监听的 DNS，整条丢弃（其域名随后按补齐规则处理）
 - 配置选项开关（过滤高倍率 / 自动选择组 / 隐藏手动组 / 生成高低倍率组 / 生成家宽节点组 / 分流组添加所有节点 / QUIC 屏蔽 / 关闭分流组）
+- 地区智能选择组（Concord 版）：默认嵌套进地区手动选择组并排在自动选择组之后，校验 `smart` 参数与 Smart 图标；`生成地区智能选择组=false` 不生成，仅关闭自动选择时仍嵌套，隐藏地区组时一并 `hidden`
 - 家宽节点：生成“家宽节点”组（含 Home 图标），地区家宽节点同时归地区组，无地区关键词的家宽节点入“其他节点”组；`生成家宽节点组=false` 时不再生成该组，节点仍按地区 / 其他节点归类
 - 自定义节点：未配置时不生成自定义节点组；配置后生成自定义节点组（链式代理启用时名“链式落地”，否则“自建节点”）、重名加“自建-”前缀、不参与 hosts 改写与 DNS 域名处理、默认代理/GLOBAL/手动选择包含自定义节点
 - 链式代理：启用后自定义节点强制 `dialer-proxy` 指向“链式中转”组（覆盖已有值），该组仅含订阅节点且仅嵌套进 GLOBAL；未启用时自定义节点组名为“自建节点”、不生成“链式中转”组
@@ -79,7 +86,7 @@ Test/
 │   ├── harness.js          # 轻量断言与 ✓/✗ 输出、汇总
 │   ├── options.js          # ruleOptionsEnable 临时覆写与恢复（单元/集成共用）
 │   ├── fixtures.js         # 模拟订阅配置（典型/精简/空/仅type过滤/全部可过滤/hosts映射/通配映射/链式映射/零宽字符）
-│   ├── scripts.js          # 待测试脚本列表（单一来源，供 run-tests / quickjs-check 共用）
+│   ├── scripts.js          # 待测试脚本列表（单一来源，供 run-tests / quickjs-check 共用；suites 声明 node / quickjs 范围）
 │   └── quickjs-check.js    # QuickJS 兼容性验证逻辑（语法解析/顶层执行/main 调用）
 └── suites/
     ├── unit.js             # 纯函数单元测试

@@ -7,8 +7,15 @@ const proxyNames = (proxies) => proxies.map((p) => p.name);
 
 /**
  * 集成测试：直接调用 main() 对模拟订阅进行覆写并断言输出。
+ *
+ * 同一套断言由所有脚本共用（mihomo 版 + concord 版），脚本本身只是数据条目。
+ * 引擎/版本的固有差异（是否注册 Bettbox 图形化界面、是否含韩国地区组等）
+ * 只决定「用例是否注册」，不写进断言内部，避免出现 concord 专属副本。
+ *
+ * @param {object} script lib/scripts.js 中的脚本条目（file / label / suites / meta）
  */
-function runIntegrationTests(h, api, fx, loadScript, scriptFile) {
+function runIntegrationTests(h, api, fx, loadScript, script) {
+  const scriptFile = script.file;
   // ---------------- 节点过滤与标准化 ----------------
   h.section('集成测试 · 节点过滤与标准化');
   h.test('节点过滤与标准化：剔除无效节点、保留有效节点并补国旗', () => {
@@ -607,6 +614,84 @@ function runIntegrationTests(h, api, fx, loadScript, scriptFile) {
     h.assert(!names.slice(0, idx).includes('香港-自动选择'), '自动选择组不应排在地区组之前');
     h.assert(groupByName(out['proxy-groups'], '香港').proxies.includes('香港-自动选择'), '地区组应包含自动选择组');
   });
+  // Concord 版地区组额外嵌套 Smart 组（type: smart），按脚本能力决定是否注册用例
+  if (script.meta.smart) {
+    h.test('生成地区智能选择组=true → Smart 组嵌套进地区组并排在自动选择之后', () => {
+      const out = api.main(fx.minimalSubscription());
+      const groups = out['proxy-groups'];
+      const names = groups.map((g) => g.name);
+      const idx = names.indexOf('香港');
+      h.assert(idx >= 0, '应生成香港组');
+      h.assertEqual(names[idx + 1], '香港-自动选择', '自动选择组应紧跟地区组之后');
+      h.assertEqual(names[idx + 2], '香港-智能选择', 'Smart 组应排在自动选择组之后');
+      h.assertDeep(
+        groupByName(groups, '香港').proxies.slice(0, 2),
+        ['香港-自动选择', '香港-智能选择'],
+        '地区手动选择组应嵌套自动选择与 Smart 组',
+      );
+
+      const smart = groupByName(groups, '香港-智能选择');
+      h.assert(smart, '应生成香港-智能选择组');
+      h.assertEqual(smart.type, 'smart', 'Smart 组类型应为 smart');
+      h.assertEqual(smart.url, 'https://www.apple.com/library/test/success.html', 'Smart 组探测 URL 应与其他组一致');
+      h.assertEqual(smart.interval, 600, 'Smart 组 interval 应为 600');
+      h.assertEqual(smart.timeout, 5000, 'Smart 组 timeout 应为 5000');
+      h.assertEqual(smart['max-failed-times'], 3, 'Smart 组 max-failed-times 应为 3');
+      h.assertEqual(smart['empty-fallback'], 'REJECT', 'Smart 组 empty-fallback 应为 REJECT');
+      h.assertEqual(smart.tolerance, 50, 'Smart 组 tolerance 应为 50');
+      h.assertEqual(smart.lazy, true, 'Smart 组 lazy 应为 true');
+      h.assertEqual(smart['exclude-type'], 'DIRECT', 'Smart 组应排除 DIRECT');
+      h.assertEqual(smart['policy-priority'], '', 'Smart 组 policy-priority 默认为空');
+      h.assertEqual(smart.hidden, true, 'Smart 组应隐藏');
+      h.assertEqual(
+        smart.icon,
+        'https://fastly.jsdelivr.net/gh/feichi0/MyClash_Smart@main/Icons/svg/Smart.svg',
+        '智能选择组图标应为 Smart.svg',
+      );
+      h.assertDeep(smart.proxies, ['🇭🇰 香港 A'], 'Smart 组成员应只含对应地区节点');
+
+      for (const name of ['日本', '美国', '高倍率节点']) {
+        const base = groupByName(groups, name);
+        h.assert(base.proxies.includes(`${name}-智能选择`), `${name} 应嵌套 ${name}-智能选择组`);
+        h.assertEqual(groupByName(groups, `${name}-智能选择`).type, 'smart', `${name}-智能选择应为 smart 类型`);
+      }
+      const smartNames = groups.filter((g) => g.name.endsWith('-智能选择')).map((g) => g.name);
+      h.assert(smartNames.length > 0, '应生成 Smart 地区组');
+      for (const smartName of smartNames) {
+        const baseName = smartName.slice(0, -'-智能选择'.length);
+        h.assert(groupByName(groups, baseName).proxies.includes(smartName), `${baseName} 应嵌套 ${smartName}`);
+      }
+    });
+    h.test('生成地区智能选择组=false → 不生成 Smart 组且地区组不含 Smart', () =>
+      withOptions(api, { 生成地区智能选择组: false }, () => {
+        const out = api.main(fx.minimalSubscription());
+        h.assert(!out['proxy-groups'].some((g) => g.name.endsWith('-智能选择')), '不应生成 Smart 组');
+        h.assert(
+          !groupByName(out['proxy-groups'], '香港').proxies.some((name) => name.endsWith('-智能选择')),
+          '地区组不应包含 Smart 组',
+        );
+        h.assert(groupByName(out['proxy-groups'], '香港'), '香港地区组仍应存在');
+        h.assert(groupByName(out['proxy-groups'], '香港-自动选择'), '自动选择组仍应存在');
+      }),
+    );
+    h.test('仅关闭地区自动选择 → Smart 组仍嵌套进地区手动选择组', () =>
+      withOptions(api, { 生成地区自动选择组: false }, () => {
+        const out = api.main(fx.minimalSubscription());
+        const select = groupByName(out['proxy-groups'], '香港');
+        h.assert(!select.proxies.includes('香港-自动选择'), '地区组不应包含自动选择组');
+        h.assertEqual(select.proxies[0], '香港-智能选择', 'Smart 组应嵌套在地区组首位');
+        h.assert(groupByName(out['proxy-groups'], '香港-智能选择'), 'Smart 组仍应生成');
+      }),
+    );
+    h.test('隐藏地区手动选择组=true → 地区组与嵌套的 Smart / 自动选择组均为 hidden', () =>
+      withOptions(api, { 隐藏地区手动选择组: true }, () => {
+        const out = api.main(fx.minimalSubscription());
+        h.assertEqual(groupByName(out['proxy-groups'], '香港').hidden, true, '地区手动选择组应隐藏');
+        h.assertEqual(groupByName(out['proxy-groups'], '香港-智能选择').hidden, true, 'Smart 组应隐藏');
+        h.assertEqual(groupByName(out['proxy-groups'], '香港-自动选择').hidden, true, '自动选择组应隐藏');
+      }),
+    );
+  }
   h.test('隐藏地区手动选择组=true → 地区组 hidden', () =>
     withOptions(api, { 隐藏地区手动选择组: true }, () => {
       const out = api.main(fx.minimalSubscription());
@@ -648,24 +733,29 @@ function runIntegrationTests(h, api, fx, loadScript, scriptFile) {
       );
     });
   });
-  h.test('地区选项顺序：Bettbox 第一页注册与 ruleOptionsEnable 键顺序', () => {
-    const opts = api.Compatible_With_Bettbox.policyGroupOptions;
-    const regions = ['香港', '日本', '美国', '新加坡', '台湾'];
-    for (const region of regions) {
-      h.assert(opts.includes(region), `${region} 应注册到 Bettbox 第一页`);
-    }
-    h.assert(!opts.includes('其他节点'), '其他节点不应注册开关');
-    for (const name of ['低倍率节点', '高倍率节点', '家宽节点']) {
-      h.assert(!opts.includes(name), `${name} 不应注册到第一页`);
-    }
-    const firstRegion = Math.min(...regions.map((name) => opts.indexOf(name)));
-    h.assert(firstRegion > opts.indexOf('AdBlock'), '地区组应排在分流组之后');
-
+  // 开关顺序由脚本自身的 ruleOptionsEnable 决定，与引擎无关，所有脚本共用
+  h.test('地区开关顺序：ruleOptionsEnable 键顺序', () => {
     const keys = Object.keys(api.ruleOptionsEnable);
     const idx = (name) => keys.indexOf(name);
     h.assert(idx('香港') > idx('AdBlock'), '地区开关应排在分流开关之后');
     h.assert(idx('台湾') < idx('极简国内外分流模式'), '地区开关应排在非分流开关之前');
   });
+  // Bettbox 图形化界面的注册顺序：仅仍声明 Compatible_With_Bettbox 的脚本（mihomo 版）适用
+  if (api.Compatible_With_Bettbox) {
+    h.test('Bettbox 第一页注册：地区组排在分流组之后', () => {
+      const opts = api.Compatible_With_Bettbox.policyGroupOptions;
+      const regions = ['香港', '日本', '美国', '新加坡', '台湾'];
+      for (const region of regions) {
+        h.assert(opts.includes(region), `${region} 应注册到 Bettbox 第一页`);
+      }
+      h.assert(!opts.includes('其他节点'), '其他节点不应注册开关');
+      for (const name of ['低倍率节点', '高倍率节点', '家宽节点']) {
+        h.assert(!opts.includes(name), `${name} 不应注册到第一页`);
+      }
+      const firstRegion = Math.min(...regions.map((name) => opts.indexOf(name)));
+      h.assert(firstRegion > opts.indexOf('AdBlock'), '地区组应排在分流组之后');
+    });
+  }
   h.test('地区组全关 → 其他节点、倍率组与家宽组照常生成', () =>
     withOptions(api, { 香港: false, 日本: false, 美国: false, 新加坡: false, 台湾: false }, () => {
       const regions = ['香港', '日本', '美国', '新加坡', '台湾'];
@@ -693,7 +783,8 @@ function runIntegrationTests(h, api, fx, loadScript, scriptFile) {
       h.assert(!('default-selected' in aiOf(out)), '美国地区关闭后不应再写默认选中');
     });
   });
-  if (scriptFile.includes('mihomoScript')) {
+  // 韩国地区组只有全量版定义（精简版无该地区与开关），按脚本声明的地区列表决定是否注册用例
+  if (script.meta.regions.includes('韩国')) {
     h.test('韩国地区组：全量版默认关闭，开启后按节点生成', () => {
       const build = () => {
         const cfg = fx.minimalSubscription();
