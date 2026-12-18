@@ -614,7 +614,7 @@ function runIntegrationTests(h, api, fx, loadScript, script) {
     h.assert(!names.slice(0, idx).includes('香港-自动选择'), '自动选择组不应排在地区组之前');
     h.assert(groupByName(out['proxy-groups'], '香港').proxies.includes('香港-自动选择'), '地区组应包含自动选择组');
   });
-  // Concord 版地区组额外嵌套 Smart 组（type: smart），按脚本能力决定是否注册用例
+  // 地区组额外嵌套 Smart 组（type: smart），按脚本能力决定是否注册用例
   if (script.meta.smart) {
     h.test('生成地区智能选择组=true → Smart 组嵌套进地区组并排在自动选择之后', () => {
       const out = api.main(fx.minimalSubscription());
@@ -642,6 +642,10 @@ function runIntegrationTests(h, api, fx, loadScript, script) {
       h.assertEqual(smart.lazy, true, 'Smart 组 lazy 应为 true');
       h.assertEqual(smart['exclude-type'], 'DIRECT', 'Smart 组应排除 DIRECT');
       h.assertEqual(smart['policy-priority'], '', 'Smart 组 policy-priority 默认为空');
+      if (script.meta.lightgbm) {
+        h.assertEqual(smart.uselightgbm, true, 'Smart 组应启用 LightGBM 预测模型');
+      }
+      h.assertEqual(groupByName(groups, '自动选择').type, 'url-test', '全局自动选择组应保持 url-test');
       h.assertEqual(smart.hidden, true, 'Smart 组应隐藏');
       h.assertEqual(
         smart.icon,
