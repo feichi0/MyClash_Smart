@@ -12,13 +12,14 @@
  */
 const SCRIPTS = [
   {
-    file: 'Script/Script.js',
-    label: '精简版 Script.js',
+    file: 'Script/mihomoScriptLite.js',
+    label: '精简版 mihomoScriptLite.js',
     suites: ['node', 'quickjs'],
     meta: {
       regions: ['香港', '日本', '美国', '新加坡', '台湾'],
       smart: true,
       lightgbm: true,
+      auto: true,
     },
   },
   {
@@ -29,6 +30,7 @@ const SCRIPTS = [
       regions: ['香港', '日本', '美国', '新加坡', '台湾', '韩国'],
       smart: true,
       lightgbm: true,
+      auto: true,
     },
   },
   {
@@ -38,6 +40,8 @@ const SCRIPTS = [
     meta: {
       regions: ['香港', '日本', '美国', '新加坡', '台湾', '韩国'],
       smart: true,
+      smartBase: true,
+      filterTailscale: true,
     },
   },
   {
@@ -47,6 +51,8 @@ const SCRIPTS = [
     meta: {
       regions: ['香港', '日本', '美国', '新加坡', '台湾'],
       smart: true,
+      smartBase: true,
+      filterTailscale: true,
     },
   },
 ];
