@@ -660,7 +660,7 @@ function filterAndNormalizeProxies(config) {
     if (!filterNonRegionProxiesEnabled) return true;
 
     // 明确的垃圾/信息词：即使名称带地区关键词也剔除，避免 isRegionProxy 短路
-    if (/剩余|到期|官网|客服|订阅|机场|过期|已用|余额|贩卖|倒卖|工单|重置|禁止/u.test(proxy.name)) {
+    if (/剩余|到期|官网|客服|订阅|机场|过期|已用|余额|贩卖|倒卖|工单|重置|禁止|免费/u.test(proxy.name)) {
       return false;
     }
 

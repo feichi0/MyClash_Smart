@@ -1492,6 +1492,19 @@ function runIntegrationTests(h, api, fx, loadScript, script) {
       h.assert(proxyNames(out.proxies).includes('官网公告'), '信息节点应被保留');
     }),
   );
+  h.test('过滤非地区节点=true → 含“免费”的节点（含带地区词）被过滤', () => {
+    const cfg = fx.minimalSubscription();
+    cfg.proxies.push({
+      name: '🇭🇰 香港 免费 01',
+      type: 'ss',
+      server: 'free.example.com',
+      port: 443,
+      cipher: 'aes-256-gcm',
+      password: 'x',
+    });
+    const out = api.main(cfg);
+    h.assert(!proxyNames(out.proxies).some((n) => n.includes('免费')), '含“免费”的节点应被过滤');
+  });
 
   // ---------------- 家宽节点 ----------------
   h.section('集成测试 · 家宽节点');
