@@ -25,7 +25,7 @@
 
 ## 使用方法
 
-提供**全量版**和**精简版**，两者功能基本一致，仅策略组数量不同（全量版多几个分流组，且多一个韩国的地区组）：
+提供**全量版**和**精简版**，两者功能基本一致，仅策略组数量不同（全量版提供更完整的分流策略组与地区策略组，部分策略组默认关闭，可按需开启）：
 
 - **全量版**：包含完整的分流策略组，适合需要精细分流的用户
 - **精简版**：仅保留常用分流策略组，配置更加简洁
@@ -82,7 +82,7 @@ https://raw.githubusercontent.com/feichi0/MyClash_Smart/main/Script/concordScrip
 
 | 分类     | 功能                                                                                                                                                                                                            |
 | -------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| 策略组   | 内置多个分流策略组，每个都可单独开关，根据节点自动生成地区策略组（地区组同样可单独开关，关闭后其节点归入其他节点），可选择地区自动选择、地区智能选择、手动选择及高 / 低倍率组、家宽组 |
+| 策略组   | 内置多个分流策略组，每个都可单独开关；节点策略组（地区、低倍率、高倍率、家宽）均可单独开关，关闭地区组后其节点归入其他节点，另可选择地区自动选择、地区智能选择及手动选择 |
 | 节点处理 | 过滤高倍率、低倍率及非地区节点，可统一设置 IPv4 / IPv6 优先                                                                                                                                                     |
 | 分流     | 可将全部节点加入分流策略组，也可启用极简国内外分流模式                                                                                                                                                          |
 | 网络     | 可选屏蔽代理 QUIC 流量                                                                                                                                                                                          |
@@ -91,7 +91,7 @@ https://raw.githubusercontent.com/feichi0/MyClash_Smart/main/Script/concordScrip
 
 ### 配置文件
 
-配置文件与覆写脚本的整体效果基本一致，但由于 YAML 是静态配置，无法像脚本那样灵活处理
+配置文件提供**全量版**与**精简版**，与覆写脚本的整体效果基本一致，但由于 YAML 是静态配置，无法像脚本那样灵活处理
 
 因此存在以下限制：
 
@@ -102,8 +102,6 @@ https://raw.githubusercontent.com/feichi0/MyClash_Smart/main/Script/concordScrip
 导入后需在 `proxy-providers` 中把 `provider1` 的 `url` 换成你的订阅链接（订阅需要解密时再填 `age-secret-key`）
 
 #### mihomo 配置
-
-- **全量版**
 
 ```text
 https://raw.githubusercontent.com/feichi0/MyClash_Smart/main/Config/mihomoConfig.yaml
@@ -116,8 +114,6 @@ https://raw.githubusercontent.com/feichi0/MyClash_Smart/main/Config/mihomoConfig
 ```
 
 #### FlClash (concord) 配置
-
-- **全量版**
 
 ```text
 https://raw.githubusercontent.com/feichi0/MyClash_Smart/main/Config/concordConfig.yaml
